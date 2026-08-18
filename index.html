@@ -10,11 +10,7 @@
 <div id="app">
   <div class="header-bar">
     <h1>Worksheet Translator</h1>
-    <p class="subtitle">Upload worksheets exported from Google Docs (.docx) and get Spanish, Vietnamese, Mongolian, and Simplified Chinese versions saved into a folder you choose.</p>
-  </div>
-
-  <div class="browser-warning" id="browserWarning" hidden>
-    This app needs Chrome or Edge (it uses a browser feature — the File System Access API — for saving directly into a folder). Please open this page in Chrome or Edge.
+    <p class="subtitle">Upload worksheets exported from Google Docs (.docx) and get Spanish, Vietnamese, Mongolian, and Simplified Chinese versions — saved into a folder you choose (Chrome/Edge), or downloaded as a zip (other browsers).</p>
   </div>
 
   <div class="panel" id="step1">
@@ -35,7 +31,7 @@
 
   <div class="panel" id="step2">
     <h2>2. Output folder</h2>
-    <p class="hint">Pick the folder where translated worksheets should be saved.</p>
+    <p class="hint" id="step2Hint">Pick the folder where translated worksheets should be saved.</p>
     <div class="row">
       <button id="chooseFolderBtn" class="btn">Choose folder&hellip;</button>
       <span id="folderStatus" class="status-text">No folder chosen</span>

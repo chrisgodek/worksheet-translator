@@ -7,10 +7,10 @@
   ];
 
   const els = {
-    browserWarning: document.getElementById("browserWarning"),
     apiKeyInput: document.getElementById("apiKeyInput"),
     saveKeyBtn: document.getElementById("saveKeyBtn"),
     keyStatus: document.getElementById("keyStatus"),
+    step2Hint: document.getElementById("step2Hint"),
     chooseFolderBtn: document.getElementById("chooseFolderBtn"),
     folderStatus: document.getElementById("folderStatus"),
     fileInput: document.getElementById("fileInput"),
@@ -20,6 +20,10 @@
     logPanel: document.getElementById("logPanel"),
     log: document.getElementById("log"),
   };
+
+  // Chrome/Edge can save straight into a folder (File System Access API).
+  // Firefox/Safari don't support that, so they get a single zip download instead.
+  const hasFolderPicker = !!window.showDirectoryPicker;
 
   let dirHandle = null;
   let queue = []; // { id, file, baseName, langState: { [code]: {status, message} } }
@@ -40,7 +44,8 @@
 
   function updateTranslateBtn() {
     const apiKey = App.store.getApiKey();
-    els.translateBtn.disabled = translating || !apiKey || !dirHandle || queue.length === 0;
+    const folderReady = hasFolderPicker ? !!dirHandle : true;
+    els.translateBtn.disabled = translating || !apiKey || !folderReady || queue.length === 0;
   }
 
   function renderQueue() {
@@ -143,13 +148,25 @@
 
   // --- Translation ---
 
-  async function saveFile(filename, blob) {
+  async function saveToFolder(filename, blob) {
     const fileHandle = await dirHandle.getFileHandle(filename, { create: true });
     const writable = await fileHandle.createWritable();
     await writable.write(blob);
     await writable.close();
   }
 
+  function downloadBlob(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  // Returns { filename, blob } for one translated worksheet; does not save it.
   async function translateFileToLanguage(item, arrayBuffer, lang, apiKey) {
     setLangState(item, lang.code, "working", "reading");
     const { zip, parts } = await App.docx.load(arrayBuffer.slice(0));
@@ -162,20 +179,20 @@
     });
 
     App.docx.applyTranslatedRuns(runs, translated);
-    setLangState(item, lang.code, "working", "saving");
     const blob = await App.docx.serialize(zip, parts);
     const filename = item.baseName + " - " + lang.label + ".docx";
-    await saveFile(filename, blob);
-    setLangState(item, lang.code, "done", "saved");
-    log("Saved \"" + filename + "\"");
+    return { filename, blob };
   }
 
   els.translateBtn.addEventListener("click", async () => {
     const apiKey = App.store.getApiKey();
-    if (!apiKey || !dirHandle || queue.length === 0) return;
+    if (!apiKey || queue.length === 0) return;
+    if (hasFolderPicker && !dirHandle) return;
 
     translating = true;
     updateTranslateBtn();
+
+    const outputZip = hasFolderPicker ? null : new JSZip();
 
     let fileIndex = 0;
     for (const item of queue) {
@@ -192,12 +209,29 @@
 
       for (const lang of LANGUAGES) {
         try {
-          await translateFileToLanguage(item, arrayBuffer, lang, apiKey);
+          const { filename, blob } = await translateFileToLanguage(item, arrayBuffer, lang, apiKey);
+          if (outputZip) {
+            setLangState(item, lang.code, "working", "adding to zip");
+            outputZip.file(filename, blob);
+          } else {
+            setLangState(item, lang.code, "working", "saving");
+            await saveToFolder(filename, blob);
+          }
+          setLangState(item, lang.code, "done", outputZip ? "in zip" : "saved");
+          log((outputZip ? "Added \"" : "Saved \"") + filename + "\"" + (outputZip ? " to zip" : ""));
         } catch (e) {
           setLangState(item, lang.code, "error", e.message);
           log("Error translating \"" + item.file.name + "\" to " + lang.label + ": " + e.message);
         }
       }
+    }
+
+    if (outputZip) {
+      els.overallStatus.textContent = "Zipping translated worksheets…";
+      const zipBlob = await outputZip.generateAsync({ type: "blob" });
+      const zipName = "Translated Worksheets - " + new Date().toISOString().slice(0, 10) + ".zip";
+      downloadBlob(zipName, zipBlob);
+      log("Downloaded \"" + zipName + "\"");
     }
 
     els.overallStatus.textContent = "Done.";
@@ -207,9 +241,11 @@
 
   // --- Init ---
 
-  if (!window.showDirectoryPicker) {
-    els.browserWarning.hidden = false;
-    els.chooseFolderBtn.disabled = true;
+  if (!hasFolderPicker) {
+    els.step2Hint.textContent = "Your browser can't save straight into a folder, so translated worksheets will be bundled into one .zip file for you to download and unzip wherever you like.";
+    els.chooseFolderBtn.hidden = true;
+    els.folderStatus.hidden = true;
+    els.translateBtn.textContent = "Translate & Download ZIP";
   }
   initApiKey();
   updateTranslateBtn();
