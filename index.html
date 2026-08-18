@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Worksheet Translator</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <div class="header-bar">
+    <h1>Worksheet Translator</h1>
+    <p class="subtitle">Upload worksheets exported from Google Docs (.docx) and get Spanish, Vietnamese, Mongolian, and Simplified Chinese versions saved into a folder you choose.</p>
+  </div>
+
+  <div class="browser-warning" id="browserWarning" hidden>
+    This app needs Chrome or Edge (it uses a browser feature — the File System Access API — for saving directly into a folder). Please open this page in Chrome or Edge.
+  </div>
+
+  <div class="panel" id="step1">
+    <h2>1. Google Translate API key</h2>
+    <p class="hint">
+      Needed to do the actual translating. Get one from the
+      <a href="https://console.cloud.google.com/apis/library/translate.googleapis.com" target="_blank" rel="noopener">Google Cloud Console</a>:
+      create a project, enable the "Cloud Translation API", then create an API key under
+      "APIs &amp; Services &gt; Credentials". Costs roughly $20 per million characters translated —
+      a typical worksheet costs a fraction of a cent. Your key is stored only in this browser (localStorage), never sent anywhere but Google.
+    </p>
+    <div class="row">
+      <input type="password" id="apiKeyInput" placeholder="Paste your Google Translate API key" autocomplete="off" spellcheck="false">
+      <button id="saveKeyBtn" class="btn">Save key</button>
+      <span id="keyStatus" class="status-text"></span>
+    </div>
+  </div>
+
+  <div class="panel" id="step2">
+    <h2>2. Output folder</h2>
+    <p class="hint">Pick the folder where translated worksheets should be saved.</p>
+    <div class="row">
+      <button id="chooseFolderBtn" class="btn">Choose folder&hellip;</button>
+      <span id="folderStatus" class="status-text">No folder chosen</span>
+    </div>
+  </div>
+
+  <div class="panel" id="step3">
+    <h2>3. Worksheets</h2>
+    <p class="hint">Upload one or more .docx files (in Google Docs: File &gt; Download &gt; Microsoft Word (.docx)).</p>
+    <div class="row">
+      <input type="file" id="fileInput" accept=".docx" multiple>
+    </div>
+    <ul id="fileQueue" class="file-queue"></ul>
+  </div>
+
+  <div class="panel" id="step4">
+    <button id="translateBtn" class="btn btn-primary" disabled>Translate &amp; Save</button>
+    <div id="overallStatus" class="status-text"></div>
+  </div>
+
+  <div class="panel" id="logPanel" hidden>
+    <h2>Log</h2>
+    <pre id="log"></pre>
+  </div>
+</div>
+
+<script src="js/vendor/jszip.min.js"></script>
+<script src="js/store.js"></script>
+<script src="js/docx.js"></script>
+<script src="js/translate.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
